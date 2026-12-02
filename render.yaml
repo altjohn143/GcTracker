@@ -1,11 +1,12 @@
 services:
   - type: web
-    name: gc-tracker-api
-    env: node
-    buildCommand: npm install
+    name: malaya-gc-api
+    runtime: node
+    buildCommand: npm ci && npm run seed
     startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: MONGODB_URI
         sync: false
-      - key: CLIENT_URL
+      - key: CORS_ORIGIN
         sync: false
