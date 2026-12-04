@@ -77,11 +77,12 @@ function StatusBadge({ item }) { const status = statusFor(item); return <span cl
 function AuditSummary({ title, rows }) { const [page, setPage] = useState(1); const pages = Math.max(1, Math.ceil(rows.length / 5)); const slice = rows.slice((page - 1) * 5, page * 5); return <section className="panel audit-card"><div className="panel-heading"><div><h2>{title}</h2></div></div><AuditTable rows={slice}/><Pagination page={page} pageCount={pages} count={rows.length} onPage={setPage}/></section> }
 function AuditTable({ rows, report = false }) { return <div className="table-wrap" tabIndex="0"><table><thead><tr><th>Date</th><th>Move</th><th>Reference ID</th><th>Provider / Brand</th><th>Qty</th>{!report && <th>Person / Purpose</th>}{report && <th>Details</th>}</tr></thead><tbody>{rows.length ? rows.map((row, index) => <tr key={`${row.action}-${row.sourceSheetRow || row.claimId || row.receiptId}-${row.occurredAt}-${index}`}><td>{displayDate(row.occurredAt || row.createdAt)}</td><td><span className={`badge ${row.action === 'CLAIMED' ? 'fully-claimed' : row.action === 'EDITED' ? 'partially-claimed' : 'available'}`}>{row.action}</span></td><td translate="no">{row.claimId || row.receiptId}</td><td>{row.brand}</td><td>{row.quantity}</td>{!report && <td>{row.claimant || row.purpose || '—'}</td>}{report && <td className="details"><span className="details-preview" title={row.details || row.claimant || row.purpose}>{row.details || row.claimant || row.purpose || '—'}</span></td>}</tr>) : <tr><td colSpan={report ? 6 : 6} className="empty-cell">No activities to show yet.</td></tr>}</tbody></table></div> }
 function Pagination({ page, pageCount, count, onPage, perPage = 5 }) { const pages = pageCount <= 7 ? Array.from({ length: pageCount }, (_, index) => index + 1) : [1, ...(page > 3 ? ['start-gap'] : []), ...Array.from({ length: Math.min(3, pageCount - 2) }, (_, index) => Math.max(2, Math.min(pageCount - 1, page - 1 + index))).filter((value, index, list) => list.indexOf(value) === index), ...(page < pageCount - 2 ? ['end-gap'] : []), pageCount]; return <div className="pagination"><span>Showing {count ? (page - 1) * perPage + 1 : 0}–{Math.min(page * perPage, count)} of {count}</span><div><button type="button" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</button>{pages.map(value => typeof value === 'string' ? <span className="page-gap" key={value}>…</span> : <button type="button" key={value} className={value === page ? 'current' : ''} aria-current={value === page ? 'page' : undefined} onClick={() => onPage(value)}>{value}</button>)}<button type="button" disabled={page === pageCount} onClick={() => onPage(page + 1)}>Next</button></div></div> }
+function ProviderMultiSelect({ options, values, onChange }) { const toggle = provider => onChange(values.includes(provider) ? values.filter(value => value !== provider) : [...values, provider]); return <fieldset className="provider-multiselect"><legend>Provider / brand</legend><details><summary>{values.length ? `${values.length} selected` : 'All providers'}</summary><div className="provider-options"><label className="provider-option"><input type="checkbox" checked={!values.length} onChange={() => onChange([])}/>All providers</label>{options.map(provider => <label className="provider-option" key={provider}><input type="checkbox" checked={values.includes(provider)} onChange={() => toggle(provider)}/>{provider}</label>)}</div></details></fieldset> }
 function Reports({ audits, items }) {
   const [action, setAction] = useState('INVENTORY')
   const [range, setRange] = useState('ALL')
   const [selectedDate, setSelectedDate] = useState('')
-  const [provider, setProvider] = useState('')
+  const [providers, setProviders] = useState([])
   const [claimant, setClaimant] = useState('')
   const [reference, setReference] = useState('')
   const [status, setStatus] = useState('ALL')
@@ -89,17 +90,17 @@ function Reports({ audits, items }) {
   const cutoff = range === 'WEEKLY' ? new Date(Date.now() - 7 * 86400000) : range === 'MONTHLY' ? new Date(Date.now() - 30 * 86400000) : null
   const rangeStart = selectedDate ? new Date(`${selectedDate}T00:00:00+08:00`) : cutoff
   const rangeEnd = selectedDate ? new Date(`${selectedDate}T23:59:59.999+08:00`) : null
-  const providers = useMemo(() => [...new Set((action === 'INVENTORY' ? items : audits.filter(row => row.action === action)).map(row => row.brand).filter(Boolean))].sort(), [action, audits, items])
+  const providerOptions = useMemo(() => [...new Set((action === 'INVENTORY' ? items : audits.filter(row => row.action === action)).map(row => row.brand).filter(Boolean))].sort(), [action, audits, items])
   const rows = useMemo(() => {
     const includes = (value, query) => !query || String(value || '').toLowerCase().includes(query.toLowerCase())
-    const matchesCommon = row => includes(row.brand, provider) && includes(row.claimId || row.receiptId, reference)
+    const matchesCommon = row => (!providers.length || providers.includes(row.brand)) && includes(row.claimId || row.receiptId, reference)
     const isInRange = date => (!rangeStart && !rangeEnd) || (date && (!rangeStart || date >= rangeStart) && (!rangeEnd || date <= rangeEnd))
     if (action === 'INVENTORY') return items.filter(row => matchesCommon(row) && (status === 'ALL' || statusFor(row) === status) && isInRange(dateFromSerial(selectedDate ? row.expiry : row.receivedAt))).toSorted(priorityInventorySort)
     return audits.filter(row => row.action === action && matchesCommon(row) && includes(row.claimant, claimant) && isInRange(new Date(row.occurredAt || row.createdAt)))
-  }, [action, audits, claimant, items, provider, rangeEnd, rangeStart, reference, status])
+  }, [action, audits, claimant, items, providers, rangeEnd, rangeStart, reference, status])
   const title = action === 'INVENTORY' ? 'Inventory Report' : `${action[0] + action.slice(1).toLowerCase()} Activity Report`
-  const hasFilters = range !== 'ALL' || selectedDate || provider || claimant || reference || status !== 'ALL'
-  const resetFilters = () => { setRange('ALL'); setSelectedDate(''); setProvider(''); setClaimant(''); setReference(''); setStatus('ALL') }
+  const hasFilters = range !== 'ALL' || selectedDate || providers.length || claimant || reference || status !== 'ALL'
+  const resetFilters = () => { setRange('ALL'); setSelectedDate(''); setProviders([]); setClaimant(''); setReference(''); setStatus('ALL') }
   const exportPdf = async () => {
     setExporting(true)
     try {
@@ -124,7 +125,7 @@ function Reports({ audits, items }) {
         <Select label="Report data" name="show-preview" value={action} onChange={value => { setAction(value); setClaimant(''); setStatus('ALL') }} options={[{ value: 'INVENTORY', label: 'Inventory' }, { value: 'RECEIVED', label: 'Received activity' }, { value: 'CLAIMED', label: 'Claimed activity' }, { value: 'EDITED', label: 'Status & expiry edits' }]}/>
         <Select label="Period" name="period" value={range} onChange={value => { setRange(value); setSelectedDate('') }} options={[{ value: 'ALL', label: 'All time' }, { value: 'WEEKLY', label: 'Last 7 days' }, { value: 'MONTHLY', label: 'Last 30 days' }]}/>
         <Input label={action === 'INVENTORY' ? 'Expiry date' : 'Activity date'} name="report-date" type="date" value={selectedDate} onChange={value => { setSelectedDate(value); if (value) setRange('ALL') }}/>
-        <Select label="Provider / brand" name="report-provider" value={provider} onChange={setProvider} options={[{ value: '', label: 'All providers' }, ...providers]}/>
+        <ProviderMultiSelect options={providerOptions} values={providers} onChange={setProviders}/>
         <Input label="Reference ID" name="report-reference" value={reference} onChange={setReference} placeholder="Search receipt or claim ID…"/>
         {action === 'CLAIMED' && <Input label="Claimed by" name="report-claimant" value={claimant} onChange={setClaimant} placeholder="Search claimant…"/>}
         {action === 'INVENTORY' && <Select label="Inventory status" name="report-status" value={status} onChange={setStatus} options={[{ value: 'ALL', label: 'All statuses' }, ...Object.keys(statusPriority)]}/>}
