@@ -87,8 +87,8 @@ function Reports({ audits, items }) {
   const [status, setStatus] = useState('ALL')
   const [exporting, setExporting] = useState(false)
   const cutoff = range === 'WEEKLY' ? new Date(Date.now() - 7 * 86400000) : range === 'MONTHLY' ? new Date(Date.now() - 30 * 86400000) : null
-  const rangeStart = range === 'DATE' && selectedDate ? new Date(`${selectedDate}T00:00:00+08:00`) : cutoff
-  const rangeEnd = range === 'DATE' && selectedDate ? new Date(`${selectedDate}T23:59:59.999+08:00`) : null
+  const rangeStart = selectedDate ? new Date(`${selectedDate}T00:00:00+08:00`) : cutoff
+  const rangeEnd = selectedDate ? new Date(`${selectedDate}T23:59:59.999+08:00`) : null
   const providers = useMemo(() => [...new Set((action === 'INVENTORY' ? items : audits.filter(row => row.action === action)).map(row => row.brand).filter(Boolean))].sort(), [action, audits, items])
   const rows = useMemo(() => {
     const includes = (value, query) => !query || String(value || '').toLowerCase().includes(query.toLowerCase())
@@ -98,7 +98,7 @@ function Reports({ audits, items }) {
     return audits.filter(row => row.action === action && matchesCommon(row) && includes(row.claimant, claimant) && isInRange(new Date(row.occurredAt || row.createdAt)))
   }, [action, audits, claimant, items, provider, rangeEnd, rangeStart, reference, status])
   const title = action === 'INVENTORY' ? 'Inventory Report' : `${action[0] + action.slice(1).toLowerCase()} Activity Report`
-  const hasFilters = range !== 'ALL' || provider || claimant || reference || status !== 'ALL'
+  const hasFilters = range !== 'ALL' || selectedDate || provider || claimant || reference || status !== 'ALL'
   const resetFilters = () => { setRange('ALL'); setSelectedDate(''); setProvider(''); setClaimant(''); setReference(''); setStatus('ALL') }
   const exportPdf = async () => {
     setExporting(true)
@@ -122,8 +122,8 @@ function Reports({ audits, items }) {
       <div><h2>Custom reports</h2><p>Filter records before exporting the current view. Enter one Reference ID to export a single item’s history.</p></div>
       <div className="filter-bar report-filters">
         <Select label="Report data" name="show-preview" value={action} onChange={value => { setAction(value); setClaimant(''); setStatus('ALL') }} options={[{ value: 'INVENTORY', label: 'Inventory' }, { value: 'RECEIVED', label: 'Received activity' }, { value: 'CLAIMED', label: 'Claimed activity' }, { value: 'EDITED', label: 'Status & expiry edits' }]}/>
-        <Select label="Period" name="period" value={range} onChange={value => { setRange(value); if (value !== 'DATE') setSelectedDate('') }} options={[{ value: 'ALL', label: 'All time' }, { value: 'WEEKLY', label: 'Last 7 days' }, { value: 'MONTHLY', label: 'Last 30 days' }, { value: 'DATE', label: 'Select date' }]}/>
-        {range === 'DATE' && <Input label="Select date" name="report-date" type="date" value={selectedDate} onChange={setSelectedDate}/>}
+        <Select label="Period" name="period" value={range} onChange={value => { setRange(value); setSelectedDate('') }} options={[{ value: 'ALL', label: 'All time' }, { value: 'WEEKLY', label: 'Last 7 days' }, { value: 'MONTHLY', label: 'Last 30 days' }]}/>
+        <Input label="Select date" name="report-date" type="date" value={selectedDate} onChange={value => { setSelectedDate(value); if (value) setRange('ALL') }}/>
         <Select label="Provider / brand" name="report-provider" value={provider} onChange={setProvider} options={[{ value: '', label: 'All providers' }, ...providers]}/>
         <Input label="Reference ID" name="report-reference" value={reference} onChange={setReference} placeholder="Search receipt or claim ID…"/>
         {action === 'CLAIMED' && <Input label="Claimed by" name="report-claimant" value={claimant} onChange={setClaimant} placeholder="Search claimant…"/>}
