@@ -17,7 +17,7 @@ const displayDate = value => value ? dateFormatter.format(new Date(value)) : '�
 const dateInputValue = value => { const date = dateFromSerial(value); return date ? date.toISOString().slice(0, 10) : '' }
 const money = value => typeof value === 'number' ? peso.format(value) : '—'
 const pdfMoney = value => typeof value === 'number' ? `PHP ${new Intl.NumberFormat('en-PH', { maximumFractionDigits: 0 }).format(value)}` : '—'
-const providerNameFor = item => item.brand.replace(/(?:_[0-9]+|\s+\(worth\s+[^)]+\))$/i, '').trim()
+const providerNameFor = item => { const name = item.brand.replace(/(?:_[0-9]+|\s+\(worth\s+[^)]+\))$/i, '').trim(); return /^enchanted kingdom(?:\s|\(|$)/i.test(name) ? 'Enchanted Kingdom' : name }
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())
 const fromApi = record => ({ ...record, id: record._id })
 const statusPriority = { Expired: 0, 'Expiring soon': 1, 'Low stock': 2, 'Partially Claimed': 3, Available: 4, 'Fully Claimed': 5 }
