@@ -4,6 +4,7 @@ import express from 'express'
 import mongoose from 'mongoose'
 import GiftCertificate from './models/GiftCertificate.js'
 import AuditTrail from './models/AuditTrail.js'
+import { normalizeProviderNames } from './normalizeProviders.js'
 
 const app = express()
 const allowedOrigins = (process.env.CORS_ORIGIN || process.env.CLIENT_URL || 'http://localhost:5173')
@@ -34,4 +35,4 @@ app.use((error, _, res, __) => {
 })
 const port = process.env.PORT || 5000
 const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/gc-tracker'
-mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 }).then(() => app.listen(port, '0.0.0.0', () => console.log(`GC Tracker API listening on port ${port}`))).catch(error => { console.error(`MongoDB connection failed: ${error.message}`); process.exit(1) })
+mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 }).then(async () => { const normalized = await normalizeProviderNames({ GiftCertificate, AuditTrail }); console.log(`Normalized ${normalized.inventory} inventory and ${normalized.audit} audit provider labels.`); app.listen(port, '0.0.0.0', () => console.log(`GC Tracker API listening on port ${port}`)) }).catch(error => { console.error(`MongoDB connection failed: ${error.message}`); process.exit(1) })
